@@ -24,7 +24,7 @@
 在 PowerShell 中執行以下指令：
 
 ```powershell
-cd C:\VScode\github\AI\0001-hello-transformers
+cd C:\VScode\github\AI\examples\0001-hello-transformers
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
 python hello_transformers.py
