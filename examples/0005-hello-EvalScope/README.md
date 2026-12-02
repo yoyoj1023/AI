@@ -47,6 +47,49 @@ Invoke-RestMethod http://127.0.0.1:11434/api/tags
 
 `--limit 5` 是連線與流程測試，不足以代表模型整體能力。要擴大評測，可增加 limit 或移除該參數；資料集越大，執行時間也越長。
 
+## Ollama Context Length
+
+ARC-AGI-2 的題目提示較長，Ollama 預設可用的 context 可能不足。請在 Ollama 桌面程式開啟 **Settings**，將 **Context Length** 設為至少 **16k（16384 tokens）**，再執行評測。設定會增加記憶體用量。
+
+執行 `ollama ps`，確認模型載入後 `CONTEXT` 欄位至少為 `16384`（或顯示 `16k`）。若仍顯示舊值，請讓模型重新載入後再確認。
+
+`--generation-config` 的 `max_tokens` 是模型**輸出長度上限**，不會增加 Ollama 的 context 長度。此版本的 CLI 使用逗號分隔 `key=value`，例如：
+
+```powershell
+--generation-config temperature=0,max_tokens=4096
+```
+
+## 同時評測 ARC-AGI-2 和 GSM8K
+
+在 `--datasets` 後列出多個資料集，即可在同一個 run 中評測；`--limit 5` 是每個資料集各取 5 題：
+
+```powershell
+.\.venv\Scripts\evalscope.exe eval --model qwen3.5:4b --model-id qwen3.5-4b --api-url http://127.0.0.1:11434/v1 --api-key ollama --eval-type openai_api --datasets arc_agi_2 gsm8k --limit 5 --generation-config temperature=0,max_tokens=4096 --work-dir .\outputs
+```
+
+ARC-AGI-2 的公開 test set 有 120 題；正式評測時移除 `--limit 5`。GSM8K 也會跑完整資料集，因此總耗時會增加。兩個資料集的分數是各自計算，請分開比較。
+
+## 比較兩個 Ollama 模型
+
+`evalscope eval` 的 `--model` 一次指定一個模型。要比較兩個模型在相同基準的分數，分別執行兩次評測，並使用相同資料集、樣本數與生成設定。以下範例同時測 ARC-AGI-2 和 GSM8K；模型名稱取自 `ollama list`，請依本機清單調整。
+
+```powershell
+.\.venv\Scripts\evalscope.exe eval --model "hf.co/HauhauCS/Qwen3.5-4B-Uncensored-HauhauCS-Aggressive:latest" --model-id "qwen3.5-4b-uncensored" --api-url http://127.0.0.1:11434/v1 --api-key ollama --eval-type openai_api --datasets arc_agi_2 gsm8k --limit 5 --generation-config temperature=0,max_tokens=4096 --work-dir .\outputs
+```
+
+```powershell
+.\.venv\Scripts\evalscope.exe eval --model "qwen3.5:4b" --model-id "qwen3.5-4b" --api-url http://127.0.0.1:11434/v1 --api-key ollama --eval-type openai_api --datasets arc_agi_2 gsm8k --limit 5 --generation-config temperature=0,max_tokens=4096 --work-dir .\outputs
+```
+
+兩次執行會在 `outputs` 下各自建立帶時間戳的結果資料夾。每個模型都有自己的 `report.html`；要在同一個頁面並排比較，使用 EvalScope Dashboard：
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install "evalscope[service]==1.15.1"
+.\.venv\Scripts\evalscope.exe service --outputs .\outputs
+```
+
+開啟終端機顯示的網址（預設 `http://127.0.0.1:9000`），在報告列表勾選兩份評測結果並按 **Compare**。Dashboard 可比較 2–3 份報告。若之前已用相同資料集與設定評測其中一個模型，可以直接重用該報告，只需評測另一個模型。
+
 ## 本次實測結果
 
 使用 EvalScope 1.15.1、Ollama `qwen3.5:4b`（4.2B、Q4_K_M）和 GSM8K `main` 子集，抽測 5 題：
